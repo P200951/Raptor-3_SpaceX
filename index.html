@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Raptor 3 Engine</title>
+<meta name="theme-color" content="#05080d" />
+<meta name="description" content="Interactive Raptor 3 full-flow staged-combustion engine, architecture, and CFD visualizer." />
+<title>Raptor 3 — FFSC Engineering Visualizer</title>
 <style>
   :root { --bg:#030407; --panel:rgba(10,13,19,.86); --line:#222b39; --txt:#e3e8f0; --dim:#8692a6; --acc:#7fb8ff; --hot:#ff9a4a; }
   * { box-sizing:border-box; }
@@ -81,13 +83,154 @@
   @keyframes flow { to { stroke-dashoffset:-13; } }
   #cycle .cl { display:flex; flex-wrap:wrap; gap:10px; font-size:11px; color:var(--dim); margin:4px 0; } #cycle .cl i { display:inline-block; width:10px; height:3px; margin-right:4px; vertical-align:middle; } #cycle .cl i.sh { border-top:2px dotted #6b778a; height:0; }
   #cycle .cn { font-size:12px; color:#aab6c7; margin:4px 0 0; }
+  #cycle { width:min(940px,calc(100vw - 32px)); }
+  .cycleTabs { display:flex; gap:4px; margin:8px 0 10px; overflow-x:auto; scrollbar-width:thin; padding-bottom:3px; }
+  .cycleTabBtn { flex:0 0 auto; height:30px; padding:0 9px; background:#0d131e; border-color:#263246; color:#7f8da2; font-size:9px; text-transform:uppercase; letter-spacing:.06em; white-space:nowrap; }
+  .cycleTabBtn.active { color:#edf4ff; border-color:#537ba6; background:#172033; }
+  .cyclePanel { display:none; }
+  .cyclePanel.active { display:block; }
+  #cycleArch { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(220px,.65fr); gap:10px; align-items:start; }
+  #cycleArch svg { width:100%; }
+  #cycleArch .nd { cursor:pointer; transition:fill .16s,stroke .16s,opacity .16s; }
+  #cycleArch .nd:hover,#cycleArch .nd.selected { stroke:#fff; stroke-width:2.6; filter:drop-shadow(0 0 4px rgba(119,191,255,.55)); }
+  #cycleArch text[data-component] { cursor:pointer; }
+  #cycleArch text[data-component].selected { fill:#fff; text-decoration:underline; }
+  #cycleArch .fl { transition:opacity .2s; }
+  #cycleArch.flow-oxidizer .fl.ch4,#cycleArch.flow-oxidizer .fl.hotf { opacity:.12; }
+  #cycleArch.flow-fuel .fl.lox,#cycleArch.flow-fuel .fl.hotox { opacity:.12; }
+  #cycleArch.flow-paused .fl { animation-play-state:paused; }
+  .diagramControls { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:0 0 7px; }
+  .diagramControls button { padding:5px 8px; font-size:9px; text-transform:uppercase; letter-spacing:.04em; }
+  .diagramControls .selected { color:#fff; border-color:#77bfff; }
+  .diagramSelection { min-height:50px; border-left:2px solid #77bfff; margin:8px 0; padding:5px 8px; background:rgba(119,191,255,.045); }
+  .diagramSelection b { display:block; margin-bottom:2px; color:#dce6f2; font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
+  .diagramSelection span { color:#9fadc0; font-size:10.5px; line-height:1.4; }
+  .cycleNotes { border-left:1px solid rgba(142,166,198,.13); padding-left:10px; }
+  .cycleNotes h4 { margin:3px 0 7px; font-size:11px; color:#dce6f2; text-transform:uppercase; letter-spacing:.10em; }
+  .cycleNotes p { margin:0 0 8px; color:#9fadc0; font-size:11.5px; line-height:1.5; }
+  .subsystemGrid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .subsystem { border:1px solid rgba(142,166,198,.13); background:#0c1119; padding:10px; min-height:116px; }
+  .subsystem h4 { margin:0 0 5px; color:#dce6f2; font-size:11.5px; }
+  .subsystem p { margin:0; color:#9fadc0; font-size:11.5px; line-height:1.45; }
+  .subsystem .tag { display:inline-block; margin-bottom:6px; color:#77bfff; font-size:8.5px; text-transform:uppercase; letter-spacing:.10em; }
+  .comparison { margin-top:9px; overflow-x:auto; }
+  .comparison table { width:100%; border-collapse:collapse; font-size:10.5px; color:#b3bfd0; }
+  .comparison th,.comparison td { padding:6px 5px; border-top:1px solid rgba(142,166,198,.12); text-align:left; }
+  .comparison th { color:#718097; text-transform:uppercase; letter-spacing:.07em; font-size:8.5px; }
+  .calculatorGrid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .calculator { border:1px solid rgba(142,166,198,.13); background:#0c1119; padding:10px; }
+  .calculator h4 { margin:0 0 8px; color:#dce6f2; font-size:11.5px; }
+  .calcRow { display:grid; grid-template-columns:1fr 108px; align-items:center; gap:8px; margin:5px 0; color:#9fadc0; font-size:10.5px; }
+  .calcRow input { width:108px; height:28px; border:1px solid #263246; border-radius:3px; background:#111824; color:#edf4ff; padding:3px 7px; font:11px ui-monospace,Consolas,monospace; }
+  .calcOut { margin-top:8px; border-top:1px solid rgba(142,166,198,.12); padding-top:7px; color:#edf4ff; font:600 12px ui-monospace,Consolas,monospace; }
+  .calcExample { margin-top:5px; color:#77bfff; font-size:9.5px; line-height:1.4; }
+  .calcNote { grid-column:1/-1; color:#718097; font-size:9.5px; line-height:1.45; }
+  .eduSection { border:1px solid rgba(142,166,198,.13); background:#0c1119; padding:13px; margin-bottom:8px; }
+  .eduSection h3 { margin:0 0 7px; color:#e4edf8; font-size:13px; }
+  .eduSection p,.eduSection li { color:#aab6c7; font-size:11.5px; line-height:1.55; }
+  .eduSection p { margin:5px 0; }
+  .eduSection ul { padding-left:18px; margin:6px 0; }
+  .eduCallout { padding:8px 10px; border-left:2px solid #ff9a55; background:rgba(255,154,85,.06); color:#c5ceda; font-size:10.5px; line-height:1.5; }
+  .eduGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .eduGrid .eduSection { margin:0; }
+  .eduKicker { margin-bottom:4px; color:#77bfff; font-size:8.5px; text-transform:uppercase; letter-spacing:.13em; }
+  .eduFormula { display:block; overflow-x:auto; margin:7px 0; padding:8px; background:#080d14; color:#dce6f2; font:11px ui-monospace,Consolas,monospace; white-space:nowrap; }
   details.how { font-size:12px; color:#b6c2d3; margin:4px 0 2px; } details.how summary { cursor:pointer; color:var(--acc); }
   details.how p { margin:4px 0; }
   @media (max-width:1150px){ #sim{ right:16px; } #specs{ display:none; } }
   @media (max-width:720px){ #ctrl{width:calc(100% - 32px); max-height:42%;} #info{left:16px; right:16px; width:auto; top:auto; bottom:16px;} #sim{left:16px;} #credit{display:none;} }
+
+  /* FFSC engineering shell */
+  :root {
+    --cyan:#77bfff;
+    --orange:#ff9a55;
+    --steel:#9aa8bc;
+  }
+  #c { background:radial-gradient(circle at 64% 48%, #111923 0, #05070b 42%, #020305 100%) !important; }
+  #engineHeader {
+    position:fixed; z-index:8; top:0; left:0; right:0; height:64px;
+    display:flex; align-items:center; padding:0 18px;
+    background:linear-gradient(180deg,rgba(5,8,12,.96),rgba(5,8,12,.74));
+    border-bottom:1px solid rgba(142,166,198,.14);
+    backdrop-filter:blur(14px);
+  }
+  .brandMark { width:31px; height:31px; display:grid; place-items:center; border:1px solid #40516a; margin-right:10px; border-radius:50%; color:#dceaff; }
+  .brandMark svg { width:20px; height:20px; }
+  .brandTitle { letter-spacing:.18em; font-size:12px; font-weight:800; color:#edf4ff; }
+  .brandTitle small { display:block; margin-top:3px; color:#718097; font-size:8.5px; letter-spacing:.22em; }
+  .headerNav { display:flex; align-items:center; gap:4px; margin-left:auto; }
+  .headerNav button { height:34px; padding:0 11px; border-color:transparent; background:transparent; color:#8d9bb0; text-transform:uppercase; letter-spacing:.09em; font-size:9.5px; }
+  .headerNav button:hover { color:#edf4ff; border-color:#2e3b4c; background:#111722; }
+  .headerNav button.active { color:#edf4ff; border-bottom:1px solid var(--cyan); }
+  .headerStatus { margin-left:14px; display:flex; align-items:center; gap:7px; color:#91a0b4; font-size:9.5px; letter-spacing:.08em; }
+  .statusDot { width:6px; height:6px; border-radius:50%; background:#7ecb9a; box-shadow:0 0 10px #55a977; }
+  #missionStrip {
+    position:fixed; z-index:7; left:330px; right:330px; top:76px; height:38px;
+    display:grid; grid-template-columns:repeat(4,1fr); border:1px solid rgba(142,166,198,.12);
+    background:rgba(8,12,18,.74); backdrop-filter:blur(10px);
+  }
+  #missionStrip div { display:flex; align-items:center; justify-content:center; flex-direction:column; border-right:1px solid rgba(142,166,198,.10); }
+  #missionStrip div:last-child { border-right:0; }
+  #missionStrip span { color:#68778d; text-transform:uppercase; letter-spacing:.12em; font-size:8px; }
+  #missionStrip b { margin-top:2px; color:#d8e3f1; font-size:11.5px; font-variant-numeric:tabular-nums; }
+  #ctrl { top:76px; left:16px; width:298px; border-radius:4px; border-color:rgba(142,166,198,.16); background:rgba(8,12,18,.88); padding:12px 14px; box-shadow:0 16px 50px rgba(0,0,0,.28); }
+  #ctrl h1 { font-size:13px; letter-spacing:.14em; }
+  #ctrl .sub { max-width:215px; color:#718097; letter-spacing:.02em; }
+  .sec { border-top-color:rgba(142,166,198,.12) !important; color:#718097 !important; }
+  label.row { color:#bdc7d6; }
+  button { border-radius:3px; border-color:#263246; background:#111824; }
+  button:hover, button.on { border-color:#5f8eb9; box-shadow:inset 0 0 0 1px rgba(119,191,255,.08); }
+  .tourbtn { border-radius:3px; text-transform:uppercase; letter-spacing:.06em; background:linear-gradient(90deg,#17263a,#111923); }
+  #parts li { border-radius:2px; color:#9caabd; }
+  #parts li.sel, #parts li:hover { background:#151d29; color:#e5edf7; }
+  #info { top:76px; right:16px; width:320px; border-radius:4px; border-color:rgba(142,166,198,.16); background:rgba(8,12,18,.91); }
+  #specs { display:none; }
+  #sim { left:330px; right:350px; bottom:16px; border-radius:4px; border-color:rgba(142,166,198,.16); background:rgba(8,12,18,.91); }
+  #cycle { top:126px; right:16px; width:min(940px,calc(100vw - 32px)); max-height:calc(100% - 150px); overflow:auto; border-radius:4px; border-color:rgba(142,166,198,.18); background:rgba(7,10,16,.96); box-shadow:0 24px 70px rgba(0,0,0,.42); }
+  #cycle .th { text-transform:uppercase; letter-spacing:.10em; color:#dce6f2; }
+  #cycle svg { border:1px solid rgba(142,166,198,.09); background:linear-gradient(145deg,rgba(20,28,40,.55),rgba(7,10,16,.2)); }
+  #tour { top:76px; border-radius:4px; border-color:rgba(142,166,198,.18); background:rgba(7,10,16,.96); }
+  #load { background:#05070a; }
+  #labels { z-index:3; }
+  @media (max-width:900px){ #cycleArch { grid-template-columns:1fr; } .cycleNotes { border-left:0; border-top:1px solid rgba(142,166,198,.13); padding:8px 0 0; } }
+  @media (max-width:1150px){ #missionStrip { left:330px; right:16px; } #sim { right:16px; } }
+  @media (max-width:720px){
+    #engineHeader { height:56px; padding:0 10px; }
+    .headerNav { display:none; }
+    .headerStatus { margin-left:auto; }
+    #missionStrip { left:10px; right:10px; top:66px; height:34px; grid-template-columns:repeat(2,1fr); }
+    #missionStrip div:nth-child(n+3) { display:none; }
+    #ctrl { top:110px; left:10px; width:calc(100% - 20px); }
+    #info { top:auto; bottom:10px; left:10px; right:10px; width:auto; }
+    #sim { left:10px; right:10px; bottom:10px; }
+    #cycle { left:10px; right:10px; top:104px; width:auto; max-height:calc(100% - 114px); padding:9px; }
+    #cycleArch { grid-template-columns:1fr; }
+    .cycleNotes { border-left:0; border-top:1px solid rgba(142,166,198,.13); padding:8px 0 0; }
+    .subsystemGrid,.calculatorGrid,.eduGrid { grid-template-columns:1fr; }
+    .calcRow { grid-template-columns:minmax(0,1fr) 100px; }
+    #tour { width:calc(100% - 20px); top:64px; }
+  }
 </style>
 </head>
 <body>
+<header id="engineHeader">
+  <div class="brandMark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2l7 4v8l-7 8-7-8V6l7-4Z" stroke="currentColor"/><path d="M12 6v12M7 9l10 6M17 9l-10 6" stroke="currentColor" opacity=".55"/></svg>
+  </div>
+  <div class="brandTitle">RAPTOR // 3<small>FFSC PROPULSION ANALYSIS</small></div>
+  <nav class="headerNav" aria-label="Primary">
+    <button type="button" id="engineNav" class="active" aria-controls="ctrl">Engine</button>
+    <button type="button" id="architectureNav" aria-controls="cycle" aria-expanded="false">Architecture</button>
+    <button type="button" id="cfdNav" aria-controls="sim" aria-pressed="false">CFD analysis</button>
+  </nav>
+  <div class="headerStatus"><span class="statusDot"></span><span>MODEL ONLINE</span></div>
+</header>
+<div id="missionStrip" aria-label="Engine telemetry">
+  <div><span>Propellants</span><b>LOX / CH₄</b></div>
+  <div><span>Cycle</span><b>Full-flow staged</b></div>
+  <div><span>Sea-level thrust</span><b id="headerThrust">2,746 kN</b></div>
+  <div><span>Chamber pressure</span><b id="headerPc">0 bar</b></div>
+</div>
 <div id="load">LOADING RAPTOR 3…</div>
 <canvas id="c"></canvas>
 <div id="labels"></div>
@@ -169,24 +312,48 @@
 
 <div id="cycle" class="ui">
   <div class="th"><b>Full-flow staged combustion</b><button id="cycleX">✕</button></div>
+  <div class="cycleTabs" role="tablist" aria-label="FFSC architecture views">
+    <button id="tab-cycleArch" type="button" role="tab" aria-selected="true" aria-controls="cycleArch" class="cycleTabBtn active" data-cycle-tab="cycleArch">Cycle diagram</button>
+    <button id="tab-cycleOverview" type="button" role="tab" aria-selected="false" aria-controls="cycleOverview" class="cycleTabBtn" data-cycle-tab="cycleOverview">Understand FFSC</button>
+    <button id="tab-cyclePreburners" type="button" role="tab" aria-selected="false" aria-controls="cyclePreburners" class="cycleTabBtn" data-cycle-tab="cyclePreburners">Preburners</button>
+    <button id="tab-cyclePumps" type="button" role="tab" aria-selected="false" aria-controls="cyclePumps" class="cycleTabBtn" data-cycle-tab="cyclePumps">Turbopumps</button>
+    <button id="tab-cycleChamber" type="button" role="tab" aria-selected="false" aria-controls="cycleChamber" class="cycleTabBtn" data-cycle-tab="cycleChamber">Injector &amp; chamber</button>
+    <button id="tab-cycleCooling" type="button" role="tab" aria-selected="false" aria-controls="cycleCooling" class="cycleTabBtn" data-cycle-tab="cycleCooling">Cooling</button>
+    <button id="tab-cycleNozzle" type="button" role="tab" aria-selected="false" aria-controls="cycleNozzle" class="cycleTabBtn" data-cycle-tab="cycleNozzle">Nozzle &amp; exhaust</button>
+    <button id="tab-cycleCfd" type="button" role="tab" aria-selected="false" aria-controls="cycleCfd" class="cycleTabBtn" data-cycle-tab="cycleCfd">CFD lab</button>
+    <button id="tab-cycleCalculators" type="button" role="tab" aria-selected="false" aria-controls="cycleCalculators" class="cycleTabBtn" data-cycle-tab="cycleCalculators">Performance tools</button>
+    <button id="tab-cycleChallenges" type="button" role="tab" aria-selected="false" aria-controls="cycleChallenges" class="cycleTabBtn" data-cycle-tab="cycleChallenges">Challenges</button>
+    <button id="tab-cycleControls" type="button" role="tab" aria-selected="false" aria-controls="cycleControls" class="cycleTabBtn" data-cycle-tab="cycleControls">Controls &amp; tour</button>
+    <button id="tab-cycleMethod" type="button" role="tab" aria-selected="false" aria-controls="cycleMethod" class="cycleTabBtn" data-cycle-tab="cycleMethod">Method &amp; limits</button>
+    <button id="tab-cycleCredits" type="button" role="tab" aria-selected="false" aria-controls="cycleCredits" class="cycleTabBtn" data-cycle-tab="cycleCredits">References</button>
+  </div>
+  <div id="cycleArch" class="cyclePanel active" role="tabpanel" aria-labelledby="tab-cycleArch" tabindex="0">
+  <div>
+  <div class="diagramControls" aria-label="Diagram controls">
+    <button type="button" class="selected" data-flow-mode="all" aria-pressed="true">Full cycle</button>
+    <button type="button" data-flow-mode="oxidizer" aria-pressed="false">Oxidizer stream</button>
+    <button type="button" data-flow-mode="fuel" aria-pressed="false">Fuel stream</button>
+    <button type="button" id="diagramPause" aria-pressed="false">Pause flow</button>
+    <button type="button" id="diagramRestart">Restart flow</button>
+  </div>
   <svg viewBox="0 0 380 330" width="100%">
     <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8a97ab"/></marker></defs>
     <!-- tanks -->
-    <rect class="nd lox" x="20" y="8" width="110" height="28" rx="6"/><text x="75" y="26">LOX tank</text>
-    <rect class="nd ch4" x="250" y="8" width="110" height="28" rx="6"/><text x="305" y="26">CH₄ tank</text>
+    <rect class="nd lox" data-component="loxTank" role="button" tabindex="0" aria-label="LOX tank" x="20" y="8" width="110" height="28" rx="6"/><text data-component="loxTank" x="75" y="26">LOX tank</text>
+    <rect class="nd ch4" data-component="methaneTank" role="button" tabindex="0" aria-label="Methane tank" x="250" y="8" width="110" height="28" rx="6"/><text data-component="methaneTank" x="305" y="26">CH₄ tank</text>
     <!-- pumps -->
-    <rect class="nd" x="30" y="66" width="90" height="28" rx="14"/><text x="75" y="84">LOX pump</text>
-    <rect class="nd" x="260" y="66" width="90" height="28" rx="14"/><text x="305" y="84">CH₄ pump</text>
+    <rect class="nd" data-component="loxPump" role="button" tabindex="0" aria-label="LOX pump" x="30" y="66" width="90" height="28" rx="14"/><text data-component="loxPump" x="75" y="84">LOX pump</text>
+    <rect class="nd" data-component="methanePump" role="button" tabindex="0" aria-label="Methane pump" x="260" y="66" width="90" height="28" rx="14"/><text data-component="methanePump" x="305" y="84">CH₄ pump</text>
     <!-- regen -->
-    <rect class="nd ch4" x="262" y="122" width="86" height="40" rx="6"/><text x="305" y="139">Regen cooling</text><text x="305" y="153" class="s">nozzle + chamber</text>
+    <rect class="nd ch4" data-component="cooling" role="button" tabindex="0" aria-label="Regenerative cooling passages" x="262" y="122" width="86" height="40" rx="6"/><text data-component="cooling" x="305" y="139">Regen cooling</text><text data-component="cooling" x="305" y="153" class="s">nozzle + chamber</text>
     <!-- preburners -->
-    <rect class="nd hotox" x="18" y="132" width="114" height="34" rx="6"/><text x="75" y="147">Ox-rich</text><text x="75" y="160" class="s">preburner</text>
-    <rect class="nd hotf" x="248" y="186" width="114" height="34" rx="6"/><text x="305" y="201">Fuel-rich</text><text x="305" y="214" class="s">preburner</text>
+    <rect class="nd hotox" data-component="oxidizerPreburner" role="button" tabindex="0" aria-label="Oxidizer-rich preburner" x="18" y="132" width="114" height="34" rx="6"/><text data-component="oxidizerPreburner" x="75" y="147">Ox-rich</text><text data-component="oxidizerPreburner" x="75" y="160" class="s">preburner</text>
+    <rect class="nd hotf" data-component="fuelPreburner" role="button" tabindex="0" aria-label="Fuel-rich preburner" x="248" y="186" width="114" height="34" rx="6"/><text data-component="fuelPreburner" x="305" y="201">Fuel-rich</text><text data-component="fuelPreburner" x="305" y="214" class="s">preburner</text>
     <!-- turbines -->
-    <rect class="nd" x="30" y="190" width="90" height="26" rx="13"/><text x="75" y="207">Ox turbine</text>
-    <rect class="nd" x="260" y="240" width="90" height="26" rx="13"/><text x="305" y="257">Fuel turbine</text>
+    <rect class="nd" data-component="oxidizerTurbine" role="button" tabindex="0" aria-label="Oxidizer-rich turbine" x="30" y="190" width="90" height="26" rx="13"/><text data-component="oxidizerTurbine" x="75" y="207">Ox turbine</text>
+    <rect class="nd" data-component="fuelTurbine" role="button" tabindex="0" aria-label="Fuel-rich turbine" x="260" y="240" width="90" height="26" rx="13"/><text data-component="fuelTurbine" x="305" y="257">Fuel turbine</text>
     <!-- chamber -->
-    <path class="nd" d="M150,236 h80 v26 l14,40 h-108 l14,-40 z"/><text x="190" y="254">Main chamber</text><text x="190" y="290" class="s">nozzle → thrust</text>
+    <path class="nd" data-component="mainChamber" role="button" tabindex="0" aria-label="Main combustion chamber" d="M150,236 h80 v26 l14,40 h-108 l14,-40 z"/><text data-component="mainChamber" x="190" y="254">Main chamber</text><text data-component="mainChamber" x="190" y="290" class="s">nozzle → thrust</text>
     <!-- shafts -->
     <line class="shaft" x1="75" y1="94" x2="75" y2="132"/><line class="shaft" x1="138" y1="203" x2="138" y2="80"/><line class="shaft" x1="120" y1="203" x2="138" y2="203"/><line class="shaft" x1="120" y1="80" x2="138" y2="80"/>
     <line class="shaft" x1="350" y1="253" x2="368" y2="253"/><line class="shaft" x1="368" y1="253" x2="368" y2="80"/><line class="shaft" x1="350" y1="80" x2="368" y2="80"/>
@@ -204,8 +371,150 @@
     <path class="fl hotf" d="M260,253 C250,252 240,250 230,249" marker-end="url(#ar)"/>
     <path class="fl exh" d="M190,302 V326" marker-end="url(#ar)"/>
   </svg>
+  <div class="diagramSelection" aria-live="polite"><b id="diagramPartTitle">Select a diagram component</b><span id="diagramPartText">Choose a block to see its conceptual role. This schematic is a simplified educational flow map, not a Raptor piping diagram.</span></div>
   <div class="cl"><span><i style="background:#5fb0ff"></i>LOX</span><span><i style="background:#ffb03a"></i>CH₄</span><span><i style="background:#9fd0ff"></i>Ox-rich gas</span><span><i style="background:#ff7a3a"></i>Fuel-rich gas</span><span><i class="sh"></i>shaft</span></div>
   <p class="cn">All oxygen and all methane pass through a preburner and a turbine before reaching the main chamber — nothing is dumped. Thin lines: the small cross-feeds that let each preburner burn.</p>
+  </div>
+  <aside class="cycleNotes">
+    <h4>Why staged combustion</h4>
+    <p>Both propellant streams supply turbine work before entering the main chamber. This is a useful visual distinction from open cycles that exhaust turbine gas overboard.</p>
+    <h4>Two preburner branches</h4>
+    <p>Each branch exchanges shaft power for pressure rise. Richness, temperature, and mixture controls are application-specific and not represented as calibrated Raptor data here.</p>
+    <h4>Closed turbine flow</h4>
+    <p>The hot turbine exhaust returns to the main power stream rather than forming a separate dump plume.</p>
+  </aside>
+  </div>
+  <div id="cycleOverview" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleOverview" tabindex="0">
+    <article class="eduSection">
+      <div class="eduKicker">01 · Flow-path concept</div><h3>What “full-flow staged combustion” describes</h3>
+      <p>A rocket engine cycle explains how propellant is routed to create turbine power and then produce thrust. In a full-flow staged-combustion concept, fuel-rich and oxidizer-rich preburner branches drive turbines; their hot gas is routed onward into the main combustion chamber instead of being discarded as a separate turbine exhaust.</p>
+      <p><em>Staged</em> means turbine-driving combustion products are used again in the main chamber. <em>Full-flow</em> describes the cycle-level intent that fuel and oxidizer pass through their respective turbine-drive branches before main combustion. The diagram is deliberately simplified and does not specify Raptor 3 plumbing, valves, operating sequence, or hardware arrangement.</p>
+      <div class="eduCallout">Conceptual flow map only: line widths, positions, proportions, and relative quantities are not to scale. Do not use it as an engine piping or control schematic.</div>
+    </article>
+    <div class="comparison">
+      <table aria-label="Generic staged combustion cycle comparison">
+        <thead><tr><th>Cycle class</th><th>Turbine-drive source</th><th>Turbine exhaust destination</th><th>Qualitative distinction</th></tr></thead>
+        <tbody>
+          <tr><td>Gas generator</td><td>Separate gas generator</td><td>Typically discharged separately</td><td>Some turbine-drive propellant is not routed through the main chamber</td></tr>
+          <tr><td>Staged combustion</td><td>Preburner or chamber-derived hot gas</td><td>Returned to the main flow</td><td>Turbine-drive gas is included in main-chamber combustion</td></tr>
+          <tr><td>Full-flow staged concept</td><td>Fuel-rich and oxidizer-rich branches</td><td>Both branches route to the main chamber</td><td>Two turbine-drive streams; implementation is complex</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div id="cyclePreburners" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cyclePreburners" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">02 · Turbine-drive combustion</div><h3>Preburner branches</h3>
+      <p>A preburner partially reacts a propellant mixture to create hot gas for a turbine. The simplified diagram separates fuel-rich and oxidizer-rich branches to make the two-stream cycle legible; it does not represent actual Raptor 3 injector geometry or operating set-points.</p>
+      <div class="eduGrid">
+        <article class="eduSection"><h3>Fuel-rich side</h3><p>Fuel-rich hot gas supplies turbine work and, in a closed staged cycle, continues into the main chamber. Mixture ratio, temperature, pressure, and materials constraints are coupled design variables.</p></article>
+        <article class="eduSection"><h3>Oxidizer-rich side</h3><p>Oxidizer-rich hot gas supplies a corresponding turbine-drive path. Hot oxidizing environments can impose severe materials and sealing demands; the schematic makes no material-performance claims.</p></article>
+      </div>
+    </article>
+  </div>
+  <div id="cyclePumps" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cyclePumps" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">03 · Shaft power and feed pressure</div><h3>Turbopumps</h3>
+      <p>Pumps raise liquid propellant pressure to support delivery through downstream flow paths. Turbines convert part of the hot-gas energy into shaft power; the shaft couples turbine output to pump load. The diagram shows functional relationships, not shaft speed, pump stages, efficiencies, discharge pressure, bearing design, or machine maps.</p>
+      <div class="eduCallout">Pump work, turbine work, flow split, pressure losses, cavitation margin, and start transient must balance together. No operating point in this educational interface is a measured Raptor turbopump specification.</div>
+    </article>
+  </div>
+  <div id="cycleChamber" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleChamber" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">04 · Mixing and energy release</div><h3>Main injector and combustion chamber</h3>
+      <p>The injector distributes and mixes incoming propellants. Combustion raises gas temperature and pressure; the chamber and throat then feed the nozzle. Injector pattern, combustion stability, cooling loads, and chamber structural limits are highly coupled and are not resolved by the 3D visualization.</p>
+      <p>The existing CFD calculation is a single-gas, axisymmetric, inviscid flow approximation. It does not model chemical reaction, injector sprays, turbulence, wall heat transfer, or structural response.</p>
+    </article>
+  </div>
+  <div id="cycleCooling" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleCooling" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">05 · Heat management</div><h3>Regenerative cooling</h3>
+      <p>In regenerative cooling, a propellant is routed through passages near hot chamber or nozzle walls. It absorbs heat before continuing through its feed path. This can protect hot-wall hardware and recover heat into the propellant, but passage design introduces pressure-drop, heat-transfer, material, and manufacturing trade-offs.</p>
+      <p>The existing X-ray flow effect follows model duct center-lines supplied in <code>model/ducts.js</code>. It is a visual effect, not a thermal-fluid simulation; it does not calculate wall temperatures or cooling margin.</p>
+    </article>
+  </div>
+  <div id="cycleNozzle" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleNozzle" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">06 · Expansion and momentum</div><h3>Nozzle and exhaust</h3>
+      <p>A converging-diverging nozzle accelerates hot gas from subsonic through sonic conditions at the throat and into supersonic expansion in the divergent section. Exit pressure, ambient pressure, exit area, and momentum flow jointly determine thrust.</p>
+      <span class="eduFormula">F = ṁ Ve + Ae (Pe − Pa)</span>
+      <p><em>F</em> is thrust (N), <em>ṁ</em> is exhaust mass flow (kg/s), <em>Ve</em> is exit velocity (m/s), <em>Ae</em> is exit area (m²), and <em>Pe</em>/<em>Pa</em> are exit/ambient pressures (Pa). This is an ideal one-dimensional thrust relation; this panel does not derive actual Raptor performance from geometry.</p>
+    </article>
+  </div>
+  <div id="cycleCfd" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleCfd" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">07 · Existing browser simulation</div><h3>CFD lab</h3>
+      <p>The existing page contains a worker-based, two-dimensional axisymmetric compressible Euler solver with selectable field visualizations. It is an educational non-reacting ideal-gas model; it is not validated against Raptor test data, reacting 3D CFD, or engine qualification measurements.</p>
+      <p>Enable the CFD toggle in the engine controls or use the action below. The simulation panel reports its iterative state and field values; interpret them as model outputs only.</p>
+      <button type="button" class="pri" id="openCfdFromGuide">Open CFD view</button>
+    </article>
+  </div>
+  <div id="cycleChallenges" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleChallenges" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">08 · Engineering trade space</div><h3>Why closed full-flow cycles are challenging</h3>
+      <div class="eduGrid">
+        <article class="eduSection"><h3>Hot-gas compatibility</h3><p>Fuel-rich and oxidizer-rich turbine-drive streams create different chemical and thermal environments for materials, seals, and interfaces.</p></article>
+        <article class="eduSection"><h3>Coupled turbomachinery</h3><p>Two turbine-drive branches, pumps, injectors, and chamber pressure must be balanced across steady operation and transients.</p></article>
+        <article class="eduSection"><h3>Thermal and pressure losses</h3><p>Cooling passages protect hot structures but add heat-transfer and pressure-drop constraints to the propellant path.</p></article>
+        <article class="eduSection"><h3>Start, shutdown, and control</h3><p>Sequencing must manage transient flow, ignition, turbine acceleration, chamber start, and shutdown. The on-screen sequence is illustrative animation, not a flight procedure.</p></article>
+      </div>
+      <div class="eduCallout">These are qualitative common engineering trade-offs, not an assessment of SpaceX design decisions or a claim about a specific Raptor failure mode.</div>
+    </article>
+  </div>
+  <div id="cycleControls" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleControls" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">09 · Explore the existing model</div><h3>Controls and guided tour</h3>
+      <ul><li>Drag to orbit; scroll or pinch to zoom. Select a listed component or click the engine to read its information.</li><li>Use cutaway and exploded view to inspect component placement; propellant-flow X-ray overlays the provided duct model.</li><li>Throttle, altitude, gimbal, ignition, and CFD are interactive demonstrations with simplified model behavior.</li><li>The guided tour has 14 chapters and supports Previous/Next and left/right keyboard navigation; Escape exits.</li></ul>
+      <button type="button" class="pri" id="startTourFromGuide">Start the 14-step guided tour</button>
+      <div class="eduCallout">Tour narration contains existing project descriptions and approximate public-facing figures. Treat them as educational copy, not verified engineering specifications.</div>
+    </article>
+  </div>
+  <div id="cycleMethod" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleMethod" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">10 · Modeling approach</div><h3>Method, assumptions, and limits</h3>
+      <ul><li>3D geometry is decoded from the compressed asset in <code>model/raptor-model.js</code>; duct paths are read from <code>model/ducts.js</code>.</li><li>The CFD worker solves ideal-gas, inviscid, axisymmetric flow. It omits chemical kinetics, turbulence, viscosity, injector atomization, wall heat transfer, and structural coupling.</li><li>The plume, start sequence, duct flow, and exhaust colors are visualizations; they do not represent measured test data.</li><li>Calculators use simplified equations and fixed illustrative assumptions. They are not sizing, safety, flight, or certification tools.</li><li>Performance and component numbers originate from existing project content and approximate public-facing figures; this project does not independently validate them.</li></ul>
+      <div class="eduCallout">Do not use the interface, its code, or computed results to design, operate, qualify, or certify propulsion hardware.</div>
+    </article>
+  </div>
+  <div id="cycleCredits" class="cyclePanel" role="tabpanel" aria-labelledby="tab-cycleCredits" tabindex="0">
+    <article class="eduSection"><div class="eduKicker">11 · Sources and attribution</div><h3>References, credits, and licenses</h3>
+      <ul><li>3D engine asset: <a href="https://sketchfab.com/3d-models/none-2d3918a9edcb4eedbf2d180391113e3a" target="_blank" rel="noopener">Raptor 3 model by VoitAa on Sketchfab</a>, licensed CC BY 4.0. See the repository <code>LICENSE</code> and README for attribution details.</li><li>Rendering: <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js</a>, loaded from jsDelivr in the import map.</li><li>Generic thrust and specific-impulse relations: <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/rocket-thrust-equation/" target="_blank" rel="noopener">NASA Glenn, Rocket Thrust Equation</a> and <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/specific-impulse/" target="_blank" rel="noopener">NASA Glenn, Specific Impulse</a>.</li><li>Source code is MIT-licensed. The separately licensed 3D asset is not relicensed by the source-code license.</li></ul>
+      <p>No public source is asserted here for specific Raptor operating points. Existing values are approximate project content and should be treated as unverified, educational references.</p>
+    </article>
+  </div>
+  <div id="cycleCalculators" class="cyclePanel" role="tabpanel">
+    <div class="calculatorGrid">
+      <section class="calculator">
+        <h4>Propellant-flow estimate</h4>
+        <label class="calcRow">Thrust (kN)<input id="calcThrust" type="number" min="1" value="2746"></label>
+        <label class="calcRow">Effective Isp (s)<input id="calcIsp" type="number" min="1" value="327"></label>
+        <label class="calcRow">Burn duration (s)<input id="calcBurnDuration" type="number" min="0" step="1" value="600"></label>
+        <div class="calcOut" id="calcFlowOut">Total flow: 856.3 kg/s</div>
+        <div class="calcExample" id="calcTotalMassOut">Total propellant for 600 s: 513.8 t</div>
+        <p class="calcNote">ṁ = F×1000/(Isp×g₀); m = ṁ×Δt. F = thrust (kN), ṁ = total propellant mass flow (kg/s), Isp = effective specific impulse (s), g₀ = 9.80665 m/s², Δt = burn duration (s), m = total propellant mass (kg). The total is a constant-thrust/constant-Isp estimate and does not split fuel and oxidizer.</p>
+        <p class="calcExample">Example: at 1,000 kN and 300 s, ṁ ≈ 340 kg/s; a 10 s idealized burn consumes ≈ 3.40 t.</p>
+      </section>
+      <section class="calculator">
+        <h4>Ideal exhaust velocity</h4>
+        <label class="calcRow">Chamber T (K)<input id="calcTemp" type="number" min="1" value="3550"></label>
+        <label class="calcRow">Pc / Pe ratio<input id="calcPcPe" type="number" min="1.01" step="0.1" value="345"></label>
+        <div class="calcOut" id="calcVelocityOut">3,216 m/s</div>
+        <p class="calcNote">Hypothetical isentropic model: Ve = sqrt[2γRT/(γ−1) × (1−(Pe/Pc)^((γ−1)/γ))]. T = chamber temperature in K, R = 390 J/(kg-K), γ = 1.2, Pe/Pc = exit-to-chamber pressure ratio, Ve = ideal exhaust velocity in m/s. No chemistry or losses.</p>
+        <p class="calcExample">Example defaults: T=3,550 K and Pc/Pe=345 give an idealized Ve near 3.22 km/s under these assumptions.</p>
+      </section>
+      <section class="calculator">
+        <h4>Gimbal moment</h4>
+        <label class="calcRow">Thrust (kN)<input id="calcMomentThrust" type="number" min="0" value="2746"></label>
+        <label class="calcRow">Lever arm (m)<input id="calcLever" type="number" min="0" step="0.1" value="1.5"></label>
+        <label class="calcRow">Gimbal angle (deg)<input id="calcAngle" type="number" min="-90" max="90" value="10"></label>
+        <div class="calcOut" id="calcMomentOut">715 kN-m</div>
+        <p class="calcNote">Simple transverse moment: M = F×r×sin(θ). F = thrust in kN, r = lever arm in m, θ = gimbal angle in degrees, M = moment in kN-m. Direction and actuator load conventions require a separate structural model.</p>
+      </section>
+      <section class="calculator">
+        <h4>Thrust / Isp relation check</h4>
+        <label class="calcRow">Thrust (kN)<input id="calcBalanceThrust" type="number" min="0.1" step="any" value="2746"></label>
+        <label class="calcRow">Mass flow (kg/s)<input id="calcBalanceFlow" type="number" min="0.1" step="any" value="856"></label>
+        <label class="calcRow">Effective Isp (s)<input id="calcBalanceIsp" type="number" min="0.1" step="any" value="327"></label>
+        <div class="calcOut" id="calcBalanceOut">Isp: 327 s · Thrust: 2745 kN</div>
+        <p class="calcNote">Isp = F×1000/(ṁ×g₀), and F = ṁ×g₀×Isp/1000. F = thrust in kN, ṁ = mass flow in kg/s, Isp = seconds, g₀ = 9.80665 m/s². The relation checker is idealized and does not prove the inputs are simultaneous or physically achievable.</p>
+      </section>
+      <section class="calculator">
+        <h4>Assumption status</h4>
+        <p class="calcNote">These tools are educational order-of-magnitude checks. They do not include reaction chemistry, nozzle pressure thrust, pump efficiency, structural flexure, control authority, heat transfer, or Raptor-specific qualification margins.</p>
+      </section>
+    </div>
+  </div>
 </div>
 
 
@@ -999,9 +1308,107 @@ function tourUpdate(dt, t){
   if (tour.alt){ setRange('alt', (20-20*Math.cos(t*0.45)).toFixed(1)); }
 }
 // cycle diagram toggle
-function showCycle(on){ $('cycle').style.display = on?'block':'none'; $('specs').style.visibility = on?'hidden':''; $('cycleBtn').classList.toggle('on', on); }
+function showCycle(on){ $('cycle').style.display = on?'block':'none'; $('specs').style.visibility = on?'hidden':''; $('cycleBtn').classList.toggle('on', on); if ($('architectureNav')) $('architectureNav').setAttribute('aria-expanded',String(on)); }
 $('cycleBtn').onclick = ()=>showCycle($('cycle').style.display!=='block');
 $('cycleX').onclick = ()=>showCycle(false);
+$('engineNav').onclick = ()=>{ showCycle(false); $('fluid').checked=false; $('fluid').dispatchEvent(new Event('change')); document.querySelectorAll('.headerNav button').forEach(b=>b.classList.remove('active')); $('engineNav').classList.add('active'); };
+$('architectureNav').onclick = ()=>{ const on=$('cycle').style.display!=='block'; showCycle(on); $('architectureNav').setAttribute('aria-expanded',String(on)); document.querySelectorAll('.headerNav button').forEach(b=>b.classList.remove('active')); if(on) $('architectureNav').classList.add('active'); else $('engineNav').classList.add('active'); };
+$('cfdNav').onclick = ()=>{ $('fluid').checked=!$('fluid').checked; $('fluid').dispatchEvent(new Event('change')); $('cfdNav').setAttribute('aria-pressed',String($('fluid').checked)); document.querySelectorAll('.headerNav button').forEach(b=>b.classList.remove('active')); $('cfdNav').classList.toggle('active',$('fluid').checked); if(!$('fluid').checked) $('engineNav').classList.add('active'); };
+
+function selectCycleTab(btn){
+  document.querySelectorAll('.cycleTabBtn').forEach(b=>{ b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
+  document.querySelectorAll('.cyclePanel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active'); btn.setAttribute('aria-selected','true');
+  const panel=$(btn.dataset.cycleTab);
+  panel.classList.add('active'); panel.setAttribute('aria-labelledby',btn.id);
+}
+document.querySelectorAll('.cycleTabBtn').forEach((btn,index,buttons)=>{
+  btn.addEventListener('click',()=>selectCycleTab(btn));
+  btn.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+    e.preventDefault();
+    const target=e.key==='Home'?buttons[0]:e.key==='End'?buttons[buttons.length-1]:buttons[(index+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length];
+    target.focus(); selectCycleTab(target);
+  });
+});
+
+const diagramPartInfo={
+  loxTank:['LOX tank','Stores oxidizer as a separate reactant stream in the conceptual flow map.'],
+  methaneTank:['Methane tank','Stores fuel as a separate reactant stream in the conceptual flow map.'],
+  loxPump:['LOX pump','Raises liquid oxidizer pressure for downstream engine flow; no pump map or operating pressure is modeled here.'],
+  methanePump:['Methane pump','Raises liquid fuel pressure for downstream engine flow; no pump map or operating pressure is modeled here.'],
+  cooling:['Regenerative cooling','A propellant flow path absorbs heat near chamber/nozzle walls before continuing through its feed path.'],
+  oxidizerPreburner:['Oxidizer-rich preburner','A conceptual hot-gas branch that drives a turbine and returns gas to the main combustion flow.'],
+  fuelPreburner:['Fuel-rich preburner','A conceptual hot-gas branch that drives a turbine and returns gas to the main combustion flow.'],
+  oxidizerTurbine:['Oxidizer-rich turbine','Converts part of branch-gas energy into shaft work for a pump in the cycle-level diagram.'],
+  fuelTurbine:['Fuel-rich turbine','Converts part of branch-gas energy into shaft work for a pump in the cycle-level diagram.'],
+  mainChamber:['Main combustion chamber','Receives the staged propellant flows; combustion products expand through the nozzle to produce thrust.']
+};
+function selectDiagramComponent(node){
+  if(!node) return;
+  document.querySelectorAll('#cycleArch [data-component]').forEach(n=>n.classList.toggle('selected',n.dataset.component===node.dataset.component));
+  const info=diagramPartInfo[node.dataset.component];
+  if(info){ $('diagramPartTitle').textContent=info[0]; $('diagramPartText').textContent=info[1]; }
+}
+const diagramSvg=document.querySelector('#cycleArch svg');
+diagramSvg.addEventListener('click',e=>selectDiagramComponent(e.target.closest('[data-component]')));
+diagramSvg.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-component]')){ e.preventDefault(); selectDiagramComponent(e.target); }
+});
+document.querySelectorAll('[data-flow-mode]').forEach(button=>button.addEventListener('click',()=>{
+  const arch=$('cycleArch'),mode=button.dataset.flowMode;
+  arch.classList.remove('flow-oxidizer','flow-fuel');
+  if(mode==='oxidizer') arch.classList.add('flow-oxidizer');
+  if(mode==='fuel') arch.classList.add('flow-fuel');
+  document.querySelectorAll('[data-flow-mode]').forEach(b=>{const on=b===button;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});
+}));
+$('diagramPause').onclick=()=>{
+  const arch=$('cycleArch'),paused=arch.classList.toggle('flow-paused');
+  $('diagramPause').textContent=paused?'Resume flow':'Pause flow';
+  $('diagramPause').setAttribute('aria-pressed',String(paused));
+};
+$('diagramRestart').onclick=()=>{
+  const svg=document.querySelector('#cycleArch svg');
+  $('cycleArch').classList.remove('flow-paused');
+  $('diagramPause').textContent='Pause flow'; $('diagramPause').setAttribute('aria-pressed','false');
+  svg.querySelectorAll('.fl').forEach(path=>{path.style.animation='none';});
+  void svg.getBoundingClientRect();
+  svg.querySelectorAll('.fl').forEach(path=>{path.style.animation='';});
+};
+$('openCfdFromGuide').onclick=()=>{showCycle(false);if(!$('fluid').checked){$('fluid').checked=true;$('fluid').dispatchEvent(new Event('change'));}$('cfdNav').setAttribute('aria-pressed','true');document.querySelectorAll('.headerNav button').forEach(b=>b.classList.remove('active'));$('cfdNav').classList.add('active');};
+$('startTourFromGuide').onclick=()=>{showCycle(false);startTour();};
+
+function updatePropellantFlow(){
+  const thrust=Number($('calcThrust').value), isp=Number($('calcIsp').value), duration=Number($('calcBurnDuration').value);
+  if(!Number.isFinite(thrust)||!Number.isFinite(isp)||!Number.isFinite(duration)||thrust<0||isp<=0||duration<0){ $('calcFlowOut').textContent='Enter valid inputs'; $('calcTotalMassOut').textContent=''; return; }
+  const mdot=thrust*1000/(isp*9.80665),totalKg=mdot*duration;
+  $('calcFlowOut').textContent=`Total flow: ${mdot.toFixed(1)} kg/s`;
+  $('calcTotalMassOut').textContent=`Total propellant for ${duration.toLocaleString()} s: ${(totalKg/1000).toFixed(2)} t`;
+}
+function updateIdealVelocity(){
+  const temp=Number($('calcTemp').value)||0, ratio=Number($('calcPcPe').value)||0;
+  if(temp<=0||ratio<=1){ $('calcVelocityOut').textContent='Enter valid inputs'; return; }
+  const gamma=1.2, R=390, pePc=1/ratio;
+  const ve=Math.sqrt(2*gamma*R*temp/(gamma-1)*(1-Math.pow(pePc,(gamma-1)/gamma)));
+  $('calcVelocityOut').textContent=`${Math.round(ve).toLocaleString()} m/s`;
+}
+function updateGimbalMoment(){
+  const thrust=Number($('calcMomentThrust').value)||0, lever=Number($('calcLever').value)||0, angle=Number($('calcAngle').value)||0;
+  const moment=thrust*lever*Math.abs(Math.sin(angle*Math.PI/180));
+  $('calcMomentOut').textContent=`${moment.toFixed(0)} kN-m`;
+}
+function updateThrustIspBalance(){
+  const thrust=Number($('calcBalanceThrust').value)||0, flow=Number($('calcBalanceFlow').value)||0, isp=Number($('calcBalanceIsp').value)||0;
+  if(thrust<=0||flow<=0||isp<=0){ $('calcBalanceOut').textContent='Enter positive inputs'; return; }
+  const ispCheck=thrust*1000/(flow*9.80665);
+  const thrustCheck=flow*9.80665*isp/1000;
+  $('calcBalanceOut').textContent=`Isp: ${ispCheck.toFixed(0)} s · Thrust: ${thrustCheck.toFixed(0)} kN`;
+}
+['calcThrust','calcIsp','calcBurnDuration'].forEach(id=>$(id).addEventListener('input',updatePropellantFlow));
+['calcTemp','calcPcPe'].forEach(id=>$(id).addEventListener('input',updateIdealVelocity));
+['calcMomentThrust','calcLever','calcAngle'].forEach(id=>$(id).addEventListener('input',updateGimbalMoment));
+['calcBalanceThrust','calcBalanceFlow','calcBalanceIsp'].forEach(id=>$(id).addEventListener('input',updateThrustIspBalance));
+updatePropellantFlow(); updateIdealVelocity(); updateGimbalMoment(); updateThrustIspBalance();
 
 // =====================================================================
 //  START / SHUTDOWN SEQUENCE (full-flow staged combustion)
@@ -1052,10 +1459,12 @@ function animate(){
   $('pc').textContent=Math.round(P0*power)+' bar';
   $('mdot').textContent=Math.round(MDOT*power)+' kg/s';
   $('pb').textContent= pb<0.05?'off': pb<0.95?'lighting…':'running';
+  $('headerPc').textContent=Math.round(P0*power)+' bar';
 
   nozzleState();
   const thrust = (THRUST_SL + 300*(1-nozzle.Pa/1.01325))*power;    // SL→vac gain on the sea-level nozzle
   $('thr').textContent=Math.round(thrust).toLocaleString()+' kN';
+  $('headerThrust').textContent=Math.round(thrust).toLocaleString()+' kN';
   $('altv').textContent=nozzle.alt.toFixed(1)+' km';
 
   // CFD
